@@ -1,0 +1,4 @@
+numpy
+opencv-python
+matplotlib
+tensorflow  # yalnızca --data verilmezse CIFAR-10'u indirmek için

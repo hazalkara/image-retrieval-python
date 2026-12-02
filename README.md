@@ -1,56 +1,90 @@
-# İçerik Tabanlı Görüntü Erişimi (CBIR) — Renk Histogramı ve Manhattan Uzaklığı
+# İçerik Tabanlı Görüntü Erişimi (CBIR) — Renk Histogramı ve Şekil Öznitelikleri
 
-Görüntülerin renk dağılımını özellik vektörü olarak kullanan, sorgu görüntüsüne en benzer görüntüleri **Manhattan (L1) uzaklığı** ile bulan içerik tabanlı görüntü erişimi uygulaması. Yöntem, CIFAR-10 veri kümesinin beş sınıfında (kuş, kedi, geyik, köpek, kurbağa) sınanmış ve histogram tabanlı benzerliğin hangi sınıflarda daha ayırt edici olduğu incelenmiştir.
+Sorgu görüntüsüne en benzer görüntüleri, görüntülerin **renk dağılımı** ve **şekil (gradyan) bilgisi** üzerinden bulan içerik tabanlı görüntü erişimi uygulaması. Yöntemler CIFAR-10'un beş hayvan sınıfında (kuş, kedi, geyik, köpek, kurbağa) karşılaştırılmış; histogram tabanlı benzerliğin bu sınıfları ne ölçüde ayırt edebildiği **precision@k** ve **mAP** ile ölçülmüştür.
+
+## Deney düzeni
+
+- **Galeri:** Eğitim kümesinden sınıf başına 500, toplam 2500 görüntü
+- **Sorgu:** Test kümesinden sınıf başına 100, toplam 500 görüntü
+- Her sorgu galerinin **tamamında** aranır; sonuçlar uzaklığa göre sıralanır.
+- Bir sonuç, sorguyla aynı sınıftansa doğru kabul edilir. Beş sınıf olduğu için rastgele sıralamada beklenen başarı **0,20**'dir.
 
 ## Yöntem
 
-**1. Özellik çıkarımı:** Her görüntü için R, G ve B kanallarında 256 bölmeli histogramlar hesaplanır (`cv2.calcHist`) ve art arda eklenerek 768 boyutlu bir özellik vektörü oluşturulur:
+**1. Renk histogramı.** Her kanal için $`b`$ bölmeli histogram hesaplanır ve olasılık dağılımına çevrilir ($`N = 32 \times 32`$ piksel):
 
 ```math
-\mathbf{H} = \left[\,h_R(0), \dots, h_R(255),\ h_G(0), \dots, h_G(255),\ h_B(0), \dots, h_B(255)\,\right] \qquad\qquad (1)
+p_c(k) = \frac{1}{N}\,\bigl|\{\,x : I_c(x) \in \text{bölme}_k\,\}\bigr|, \qquad c \in \{R, G, B\}, \quad \textstyle\sum_k p_c(k) = 1 \qquad\qquad (1)
 ```
 
-**2. Normalizasyon:** Vektör, farklı görüntülerin karşılaştırılabilir olması için min-max yöntemiyle $`[0, 1]`$ aralığına ölçeklenir:
+Kanal başına 256, 32, 16 ve 8 bölme ile üç kanalı birlikte ele alan **ortak RGB histogramı** ($`8 \times 8 \times 8 = 512`$ bölme) denenmiştir.
+
+**2. Uzaklık ölçütleri.** Sorgu histogramı $`\mathbf{p}`$ ile galeri histogramı $`\mathbf{q}`$ için:
 
 ```math
-\hat{\mathbf{H}} = \frac{\mathbf{H} - \min(\mathbf{H})}{\max(\mathbf{H}) - \min(\mathbf{H})} \qquad\qquad (2)
+\begin{aligned}
+d_{L1} &= \sum_k |p_k - q_k|, &
+d_{\cap} &= 1 - \sum_k \min(p_k, q_k), \\
+d_{\chi^2} &= \tfrac{1}{2}\sum_k \frac{(p_k - q_k)^2}{p_k + q_k}, &
+d_{H} &= \sqrt{1 - \sum_k \sqrt{p_k\, q_k}}
+\end{aligned} \qquad\qquad (2)
 ```
 
-**3. Benzerlik ölçütü:** Sorgu görüntüsü $`q`$ ile galeri görüntüsü $`g`$ arasındaki uzaklık:
+Olasılık dağılımına çevrilmiş histogramlarda $`d_{\cap}`$, $`d_{L1}`$ ile doğru orantılıdır (tek bir dağılım için $`d_{\cap} = \tfrac{1}{2} d_{L1}`$); bu yüzden iki ölçüt aynı sıralamayı verir.
 
-```math
-d_{L1}(q, g) = \sum_{k=1}^{768} \left| \hat{H}_q(k) - \hat{H}_g(k) \right| \qquad\qquad (3)
-```
+**3. Şekil bilgisi (HOG).** Gri seviye görüntüde 16×16 bloklar ve 8×8 hücrelerde 9 yönlü gradyan histogramları (324 boyut) çıkarılır, vektör birim uzunluğa ölçeklenir ve $`L_2`$ uzaklığı kullanılır.
 
-**4. Erişim:** Her sınıf için ilk 40 eğitim görüntüsü galeri, sonraki 5 görüntü sorgu olarak alınır. Tüm sorgu–galeri çiftleri için uzaklık hesaplanır, küçükten büyüğe sıralanır ve en yakın 5 çift görselleştirilir.
+**4. Renk + şekil.** İki uzaklık matrisi standartlaştırılıp (ortalama 0, standart sapma 1) **eşit ağırlıkla** toplanır. Ağırlık bilerek ayarlanmamıştır; test sorgularına göre ayarlamak sonucu olduğundan iyi gösterirdi.
 
 ## Sonuçlar
 
-Her satırda bir sınıf için en yakın 5 eşleşme yer alır; her çiftte solda sorgu, sağda ona en yakın galeri görüntüsü gösterilmektedir.
-
 <p align="center">
-  <img src="docs/images/sonuclar.png" width="100%" alt="Her sınıf için en yakın 5 sorgu-galeri eşleşmesi">
+  <img src="docs/images/karsilastirma.png" width="85%" alt="Yöntemlere göre P@5 ve mAP">
 </p>
 
-| Sınıf | En küçük L1 uzaklığı | 5. en küçük L1 uzaklığı |
-|---|---|---|
-| Kuş | 43,07 | 56,10 |
-| Kedi | 58,49 | 71,93 |
-| Geyik | 49,22 | 64,58 |
-| Köpek | 42,53 | 84,62 |
-| Kurbağa | 47,83 | 65,38 |
+| Öznitelik | Uzaklık | P@1 | P@5 | P@10 | mAP |
+|---|---|---|---|---|---|
+| İlk sürüm (256 bölme, min-max) | L1 | 0,326 | 0,303 | 0,287 | 0,222 |
+| Kanal histogramı, 16 bölme | Hellinger | 0,338 | 0,306 | 0,290 | 0,225 |
+| Ortak RGB 8×8×8 | Hellinger | 0,328 | 0,308 | 0,291 | 0,233 |
+| HOG | L2 | 0,420 | 0,384 | 0,371 | 0,251 |
+| Ortak RGB + HOG | eşit ağırlık | 0,416 | **0,390** | 0,361 | 0,251 |
 
-Kuş, geyik ve kurbağa sınıflarında en yakın eşleşmeler birbirine yakın uzaklıklarda kalırken, kedi sınıfında en yakın eşleşme bile diğer sınıflardan belirgin biçimde uzaktır; köpek sınıfında ise ilk eşleşmeden sonra uzaklık hızla artmaktadır (42,53 → 84,62). Renk dağılımı çeşitli olan sınıflarda yalnızca renk histogramına dayalı benzerlik zayıflamaktadır; histogram şekil ve doku bilgisi içermediğinden, daha ayırt edici sonuçlar için bu özelliklerin de eklenmesi gerekir.
+Sınıf bazında P@5:
+
+| | Kuş | Kedi | Geyik | Köpek | Kurbağa |
+|---|---|---|---|---|---|
+| Ortak RGB 8×8×8 | 0,268 | 0,298 | 0,306 | 0,270 | 0,400 |
+| HOG | 0,276 | 0,182 | 0,424 | 0,312 | 0,726 |
+| Ortak RGB + HOG | 0,248 | 0,312 | 0,374 | 0,344 | 0,672 |
+
+**Bulgular**
+
+- **Renk tek başına zayıf.** En iyi renk histogramı bile ilk 5 sonucun ancak %31'ini doğru sınıftan getiriyor (rastgele: %20). Bu sınıflar benzer tonlarda (kahverengi, gri, yeşil) ve benzer arka planlarda (çimen, orman, ev içi) görünüyor; renk dağılımı nesneden çok sahneyi tanımlıyor.
+- **İnce ayarın etkisi küçük.** Bölme sayısı, normalizasyon ve uzaklık ölçütünün seçimi sonucu yalnızca ±0,01 değiştiriyor.
+- **Şekil bilgisi belirgin kazanç sağlıyor.** HOG, P@5'i 0,31'den 0,38'e çıkarıyor. Kurbağa sınıfında 0,73'e ulaşıyor; kediyi ise ayırt edemiyor (0,18).
+- **Birleştirmenin etkisi sınırlı.** Renk ve HOG'un birleşimi ortalamayı az artırıyor (0,39), ama sınıflar arasında daha dengeli: kedi ve köpek iyileşiyor, kurbağa biraz düşüyor.
+- **Sonraki adım:** 32×32 çözünürlükte ve karmaşık arka planlarda el yapımı global öznitelikler sınırda kalıyor. Önceden eğitilmiş bir CNN'den alınan öznitelik vektörleri (gömüler, embeddings) bu ayrımı belirgin biçimde iyileştirir.
+
+Her satırda bir sorgu (solda) ve renk + HOG ile bulunan ilk 5 sonuç var. Yeşil çerçeve doğru sınıfı, kırmızı çerçeve yanlış sınıfı gösteriyor:
+
+<p align="center">
+  <img src="docs/images/erisim_renk_hog.png" width="80%" alt="Örnek erişim sonuçları">
+</p>
 
 ## Dosyalar
 
 | Dosya | İçerik |
 |---|---|
-| `img.py` | Histogram çıkarımı, uzaklık hesabı ve görselleştirme |
-| `img_son.ipynb` | Aynı kodun çıktılarıyla birlikte notebook hâli |
-| `img_retrivial.docx` | Çalışmanın İngilizce açıklaması ve tüm çıktılar |
+| `cbir.py` | Öznitelik çıkarımı, uzaklık ölçütleri, değerlendirme (P@k, mAP) ve grafikler |
+| `img.py`, `img_son.ipynb` | İlk sürüm: her sınıf yalnızca kendi galerisinde aranır, RGB 256 bölme + L1 |
+| `img_retrivial.docx` | İlk sürümün açıklaması (İngilizce) |
 
-Gereksinimler: Python 3, `numpy`, `opencv-python`, `tensorflow` (CIFAR-10'u indirmek için), `matplotlib`.
+```bash
+pip install -r requirements.txt
+python cbir.py                                   # CIFAR-10 Keras ile indirilir
+python cbir.py --data cifar-10-python.tar.gz     # ya da indirilmiş arşivden
+```
 
 ---
 
