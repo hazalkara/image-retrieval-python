@@ -7,7 +7,7 @@ Sorgu görüntüsüne en benzer görüntüleri, görüntülerin **renk dağılı
 - **Galeri:** Eğitim kümesinden sınıf başına 500, toplam 2500 görüntü
 - **Sorgu:** Test kümesinden sınıf başına 100, toplam 500 görüntü
 - Her sorgu galerinin **tamamında** aranır; sonuçlar uzaklığa göre sıralanır.
-- Bir sonuç, sorguyla aynı sınıftansa doğru kabul edilir. Beş sınıf olduğu için rastgele sıralamada beklenen başarı **0,20**'dir.
+- Bir sonuç, sorguyla aynı sınıftansa doğru kabul edilir. Beş sınıf olduğu için rastgele sıralamada beklenen başarı **0,20**'dir (rastgele uzaklıklarla denendiğinde P@5 = 0,200, mAP = 0,203).
 
 ## Yöntem
 
@@ -62,7 +62,7 @@ Sınıf bazında P@5:
 
 - **Renk tek başına zayıf.** En iyi renk histogramı bile ilk 5 sonucun ancak %31'ini doğru sınıftan getiriyor (rastgele: %20). Bu sınıflar benzer tonlarda (kahverengi, gri, yeşil) ve benzer arka planlarda (çimen, orman, ev içi) görünüyor; renk dağılımı nesneden çok sahneyi tanımlıyor.
 - **İnce ayarın etkisi küçük.** Bölme sayısı, normalizasyon ve uzaklık ölçütünün seçimi sonucu yalnızca ±0,01 değiştiriyor.
-- **Şekil bilgisi belirgin kazanç sağlıyor.** HOG, P@5'i 0,31'den 0,38'e çıkarıyor. Kurbağa sınıfında 0,73'e ulaşıyor; kediyi ise ayırt edemiyor (0,18).
+- **Şekil bilgisi belirgin kazanç sağlıyor.** HOG, P@5'i 0,31'den 0,38'e çıkarıyor. Kurbağa sınıfında 0,73'e ulaşıyor; kediyi ise ayırt edemiyor (0,18). Farklı bir HOG uygulaması (scikit-image) aynı ayarlarla P@5 = 0,356 veriyor; kazanç uygulamadan bağımsız.
 - **Birleştirmenin etkisi sınırlı.** Renk ve HOG'un birleşimi ortalamayı az artırıyor (0,39), ama sınıflar arasında daha dengeli: kedi ve köpek iyileşiyor, kurbağa biraz düşüyor.
 - **Sonraki adım:** 32×32 çözünürlükte ve karmaşık arka planlarda el yapımı global öznitelikler sınırda kalıyor. Önceden eğitilmiş bir CNN'den alınan öznitelik vektörleri (gömüler, embeddings) bu ayrımı belirgin biçimde iyileştirir.
 
